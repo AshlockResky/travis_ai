@@ -1,0 +1,46 @@
+name: Build TRAVIS APK + AAB
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: 'stable'
+          cache: true
+
+      # Auto-create the android/ios folders so you never type Gradle by hand
+      - name: Generate platform scaffolding
+        run: |
+          if [ ! -d android ]; then
+            flutter create --org com.travisai --project-name travis_ai --platforms=android,ios .
+          fi
+
+      # flutter create overwrote our code; restore OUR committed files
+      - name: Restore TRAVIS source
+        run: git checkout HEAD -- lib pubspec.yaml
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Debug APK
+        run: flutter build apk --debug
+
+      - name: Build Release AAB
+        run: flutter build appbundle --release
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: travis-android-build
+          path: |
+            build/app/outputs/flutter-apk/app-debug.apk
+            build/app/outputs/bundle/release/app-release.aab
