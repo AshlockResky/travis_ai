@@ -17,16 +17,14 @@ jobs:
           channel: 'stable'
           cache: true
 
-      # Auto-create the android/ios folders so you never type Gradle by hand
+      # Generate only the missing platform scaffolding at the Flutter project root.
       - name: Generate platform scaffolding
         run: |
-          if [ ! -d android ]; then
-            flutter create --org com.travisai --project-name travis_ai --platforms=android,ios .
-          fi
+          flutter create --org com.travisai --project-name travis_ai --platforms=android,ios .
 
-      # flutter create overwrote our code; restore OUR committed files
+      # Keep the committed app source and manifest instead of generated templates.
       - name: Restore TRAVIS source
-        run: git checkout HEAD -- lib pubspec.yaml
+        run: git restore lib pubspec.yaml
 
       - name: Install dependencies
         run: flutter pub get
