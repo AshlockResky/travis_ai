@@ -314,10 +314,10 @@ class HistoryDrawer extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: [
-                  _buildHistoryItem('Morning Briefing & Weather', 'Today, 07:00', Icons.wb_sunny),
-                  _buildHistoryItem('CNC Bracket G-code', 'Oct 24, 11:05', Icons.precision_manufacturing),
-                  _buildHistoryItem('Wi-Fi Security Audit', 'Oct 22, 16:30', Icons.security),
-                  _buildHistoryItem('Grocery & Meal Prep', 'Oct 23, 18:00', Icons.shopping_cart),
+                  _buildHistoryItem(context, 'Morning Briefing & Weather', 'Today, 07:00', Icons.wb_sunny),
+                  _buildHistoryItem(context, 'CNC Bracket G-code', 'Oct 24, 11:05', Icons.precision_manufacturing),
+                  _buildHistoryItem(context, 'Wi-Fi Security Audit', 'Oct 22, 16:30', Icons.security),
+                  _buildHistoryItem(context, 'Grocery & Meal Prep', 'Oct 23, 18:00', Icons.shopping_cart),
                 ],
               ),
             ),
@@ -327,7 +327,7 @@ class HistoryDrawer extends StatelessWidget {
     );
   }
 
-  Widget _buildHistoryItem(String title, String date, IconData icon) {
+  Widget _buildHistoryItem(BuildContext context, String title, String date, IconData icon) {
     return ListTile(
       leading: Icon(icon, color: const Color(0xFF00E5FF)),
       title: Text(title, style: const TextStyle(color: Colors.white)),
