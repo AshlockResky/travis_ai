@@ -1,6 +1,6 @@
 # TRAVIS AI
 
-TRAVIS AI is a Flutter engineering assistant with account sign-in, model-backed chat, STEP/CAD requests, image generation, chat history, usage balances, and optional rewarded ads. It does not show demo conversations or simulate successful model output.
+TRAVIS AI, powered by Ashlock AI, is a multi-domain digital and software technology assistant with advanced technology workflows, account sign-in, model-backed chat, STEP/CAD requests, image generation, GitHub code context, chat history, usage balances, and optional rewarded ads. It does not show demo conversations or simulate successful model output.
 
 The app display name is **TRAVIS AI**. Android and iOS builds generate a matching launcher icon: a cyan hexagon with a dark `T`, matching the in-app brand mark.
 
@@ -11,6 +11,7 @@ The app display name is **TRAVIS AI**. Android and iOS builds generate a matchin
 - The backend calls separate Modal endpoints for chat, CAD/STEP generation, and image generation.
 - Optional web context combines DuckDuckGo Instant Answers, Wikipedia summaries, arXiv abstracts, and Hacker News top stories concurrently. It returns up to 10 linked items with source-labeled context, not a full-web crawler. It doesn't rotate regions or evade provider blocks and is rate-limited per account.
 - The optional assistant profile sends a user-entered name, optional self-described gender, and chosen form of address with each model request. TRAVIS never infers a title from gender.
+- GitHub is an optional read-only connection. After the backend's GitHub App is configured, choose **Connect**, install it only on repositories you select, then choose one repository in chat to include a small amount of relevant code as context. TRAVIS does not write to repositories or create commits.
 - Free accounts receive 15 chat/CAD requests and 1 image request per UTC day. A Google-verified rewarded ad adds 5 chat credits or 1 image credit; there is no daily ad-reward cap.
 - Stripe Checkout and the billing portal are available when the backend's Stripe configuration is present.
 

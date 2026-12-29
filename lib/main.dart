@@ -258,7 +258,7 @@ class _SignInScreenState extends State<SignInScreen> {
                       const SizedBox(height: 5),
                       const Center(
                         child: Text(
-                          'Engineering, creativity, and conversation.',
+                          'Powered by Ashlock AI',
                           style: TextStyle(color: Colors.white60, fontSize: 13),
                         ),
                       ),
@@ -387,7 +387,7 @@ class ChatScreen extends StatefulWidget {
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _input = TextEditingController();
   final _scroll = ScrollController();
@@ -396,8 +396,10 @@ class _ChatScreenState extends State<ChatScreen> {
   final List<TravisMessage> _messages = [];
   List<Map<String, dynamic>> _sessions = [];
   Map<String, dynamic>? _usage;
+  Map<String, dynamic> _github = const {'connected': false};
   AssistantMode _mode = AssistantMode.chat;
   String? _sessionId;
+  String? _githubRepository;
   String? _requestError;
   bool _busy = false;
   bool _loadingUsage = false;
@@ -407,8 +409,10 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadUsage();
     _loadSessions();
+    _loadGithubStatus();
   }
 
   @override
@@ -416,7 +420,22 @@ class _ChatScreenState extends State<ChatScreen> {
     _input.dispose();
     _scroll.dispose();
     _api.close();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _loadGithubStatus();
+  }
+
+  Future<void> _loadGithubStatus() async {
+    try {
+      final status = await _api.githubStatus();
+      if (mounted) setState(() => _github = status);
+    } catch (error) {
+      if (mounted) setState(() => _requestError = error.toString());
+    }
   }
 
   Future<void> _loadUsage() async {
@@ -489,6 +508,7 @@ class _ChatScreenState extends State<ChatScreen> {
           prompt,
           sessionId: _sessionId,
           webSearch: _webSearchEnabled,
+          githubRepository: _githubRepository,
         );
         _sessionId = result['session_id'] as String? ?? _sessionId;
         final rawSources = result['sources'];
@@ -587,6 +607,93 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
+  Future<void> _connectGithub() async {
+    try {
+      final result = await _api.githubConnect();
+      final value = result['installation_url'];
+      final uri = value is String ? Uri.tryParse(value) : null;
+      if (uri == null ||
+          uri.scheme != 'https' ||
+          uri.host != 'github.com' ||
+          !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        throw const TravisApiException('Could not open GitHub App installation.');
+      }
+    } catch (error) {
+      _showMessage(error.toString());
+    }
+  }
+
+  Future<void> _chooseGithubRepository() async {
+    try {
+      final repositories = await _api.githubRepositories();
+      if (!mounted) return;
+      if (repositories.isEmpty) {
+        _showMessage('No repositories are selected for the TRAVIS GitHub App.');
+        return;
+      }
+      final selected = await showModalBottomSheet<String>(
+        context: context,
+        backgroundColor: _surface,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.sizeOf(context).height * 0.65,
+            child: Column(
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'Choose a repository',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+                  ),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: repositories.length,
+                    itemBuilder: (context, index) {
+                      final repository =
+                          repositories[index]['full_name'] as String?;
+                      if (repository == null) return const SizedBox.shrink();
+                      return ListTile(
+                        leading: const Icon(Icons.code, color: _accent),
+                        title: Text(repository),
+                        subtitle: Text(
+                          repositories[index]['private'] == true
+                              ? 'Private • read-only access'
+                              : 'Public • read-only access',
+                        ),
+                        onTap: () => Navigator.pop(context, repository),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (selected != null && mounted) {
+        setState(() => _githubRepository = selected);
+      }
+    } catch (error) {
+      _showMessage(error.toString());
+    }
+  }
+
+  Future<void> _disconnectGithub() async {
+    try {
+      await _api.disconnectGithub();
+      if (mounted) {
+        setState(() {
+          _github = const {'connected': false};
+          _githubRepository = null;
+        });
+      }
+    } catch (error) {
+      _showMessage(error.toString());
+    }
+  }
+
   Future<void> _openUrl(String? value) async {
     if (value == null) return;
     final uri = Uri.tryParse(value);
@@ -654,6 +761,7 @@ class _ChatScreenState extends State<ChatScreen> {
           _usagePanel(),
           _modeSelector(),
           if (_mode == AssistantMode.chat) _webSearchControl(),
+          if (_mode == AssistantMode.chat) _githubContextControl(),
           Expanded(child: _messageList()),
           _composer(),
         ],
@@ -764,6 +872,44 @@ class _ChatScreenState extends State<ChatScreen> {
             message:
                 'Uses DuckDuckGo Instant Answers and related topics. It is not a full-web crawler.',
             child: Icon(Icons.info_outline, size: 17, color: Colors.white54),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _githubContextControl() {
+    final connected = _github['connected'] == true;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        children: [
+          Icon(
+            Icons.code,
+            size: 18,
+            color: connected ? _accent : Colors.white54,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              _githubRepository ??
+                  (connected ? 'GitHub connected' : 'GitHub not connected'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
+          ),
+          TextButton(
+            onPressed: !connected
+                ? _connectGithub
+                : _githubRepository == null
+                    ? _chooseGithubRepository
+                    : () => setState(() => _githubRepository = null),
+            child: Text(!connected
+                ? 'Connect'
+                : _githubRepository == null
+                    ? 'Choose repo'
+                    : 'Clear'),
           ),
         ],
       ),
@@ -1132,6 +1278,34 @@ class _ChatScreenState extends State<ChatScreen> {
                   Navigator.pop(context);
                   _editProfile();
                 },
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.code, color: _accent),
+                title: const Text('GitHub'),
+                subtitle: Text(
+                  _github['connected'] == true
+                      ? 'Connected as ${_github['account_login']} • read-only'
+                      : 'Connect selected repositories • read-only',
+                ),
+                trailing: _github['connected'] == true
+                    ? TextButton(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          _disconnectGithub();
+                        },
+                        child: const Text('Disconnect'),
+                      )
+                    : null,
+                onTap: _github['connected'] == true
+                    ? () {
+                        Navigator.pop(context);
+                        _chooseGithubRepository();
+                      }
+                    : () {
+                        Navigator.pop(context);
+                        _connectGithub();
+                      },
               ),
               const SizedBox(height: 16),
               if (!isPro)

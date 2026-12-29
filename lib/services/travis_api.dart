@@ -32,12 +32,32 @@ class TravisApi {
     String text, {
     String? sessionId,
     bool webSearch = false,
+    String? githubRepository,
   }) =>
       _request('POST', '/chat', body: {
         'text': text,
         if (sessionId != null) 'session_id': sessionId,
         if (webSearch) 'web_search': true,
+        if (githubRepository != null) 'github_repository': githubRepository,
       });
+
+  Future<Map<String, dynamic>> githubStatus() =>
+      _request('GET', '/github/status');
+
+  Future<Map<String, dynamic>> githubConnect() =>
+      _request('GET', '/github/connect');
+
+  Future<List<Map<String, dynamic>>> githubRepositories() async {
+    final response = await _request('GET', '/github/repositories');
+    final repositories = response['repositories'];
+    if (repositories is List) {
+      return repositories.whereType<Map<String, dynamic>>().toList();
+    }
+    return const [];
+  }
+
+  Future<Map<String, dynamic>> disconnectGithub() =>
+      _request('DELETE', '/github/connection');
 
   Future<Map<String, dynamic>> generateImage(String prompt) =>
       _request('POST', '/images', body: {'prompt': prompt});
