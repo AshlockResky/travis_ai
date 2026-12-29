@@ -952,9 +952,10 @@ class _ChatScreenState extends State<ChatScreen> {
       AssistantMode.cad => 'Describe a part to create as STEP...',
       AssistantMode.image => 'Describe the image to generate...',
     };
-    final rewardAction = _mode == AssistantMode.image
-        ? _usage?['image_remaining'] == 0
-        : _usage?['chat_remaining'] == 0;
+    final remaining = _mode == AssistantMode.image
+        ? (_usage?['image_remaining'] as num?)?.toInt()
+        : (_usage?['chat_remaining'] as num?)?.toInt();
+    final rewardAction = remaining == 0;
     return SafeArea(
       top: false,
       child: Container(

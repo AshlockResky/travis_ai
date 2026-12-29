@@ -1,5 +1,6 @@
 import os
 import plistlib
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -38,6 +39,27 @@ def configure_android() -> None:
 
 
 def configure_ios() -> None:
+    project_path = Path("ios/Runner.xcodeproj/project.pbxproj")
+    if project_path.exists():
+        project = project_path.read_text()
+        project = re.sub(
+            r"IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;",
+            "IPHONEOS_DEPLOYMENT_TARGET = 13.0;",
+            project,
+        )
+        project_path.write_text(project)
+    podfile_path = Path("ios/Podfile")
+    if podfile_path.exists():
+        podfile = podfile_path.read_text()
+        podfile = re.sub(
+            r"^\s*#?\s*platform :ios,\s*['\"][0-9.]+['\"]",
+            "platform :ios, '13.0'",
+            podfile,
+            count=1,
+            flags=re.MULTILINE,
+        )
+        podfile_path.write_text(podfile)
+
     plist_path = Path("ios/Runner/Info.plist")
     if not plist_path.exists():
         return
