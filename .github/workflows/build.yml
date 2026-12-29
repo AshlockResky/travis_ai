@@ -48,8 +48,10 @@ jobs:
           FIREBASE_STORAGE_BUCKET: ${{ vars.FIREBASE_STORAGE_BUCKET }}
           ADMOB_ANDROID_APP_ID: ${{ vars.ADMOB_ANDROID_APP_ID }}
           ADMOB_IOS_APP_ID: ${{ vars.ADMOB_IOS_APP_ID }}
-          ADMOB_CHAT_REWARDED_ID: ${{ vars.ADMOB_CHAT_REWARDED_ID }}
-          ADMOB_IMAGE_REWARDED_ID: ${{ vars.ADMOB_IMAGE_REWARDED_ID }}
+          ADMOB_ANDROID_CHAT_REWARDED_ID: ${{ vars.ADMOB_ANDROID_CHAT_REWARDED_ID }}
+          ADMOB_ANDROID_IMAGE_REWARDED_ID: ${{ vars.ADMOB_ANDROID_IMAGE_REWARDED_ID }}
+          ADMOB_IOS_CHAT_REWARDED_ID: ${{ vars.ADMOB_IOS_CHAT_REWARDED_ID }}
+          ADMOB_IOS_IMAGE_REWARDED_ID: ${{ vars.ADMOB_IOS_IMAGE_REWARDED_ID }}
         run: |
           flutter build apk --debug \
             --dart-define="TRAVIS_API_BASE_URL=$TRAVIS_API_BASE_URL" \
@@ -60,8 +62,10 @@ jobs:
             --dart-define="FIREBASE_STORAGE_BUCKET=$FIREBASE_STORAGE_BUCKET" \
             --dart-define="ADMOB_ANDROID_APP_ID=$ADMOB_ANDROID_APP_ID" \
             --dart-define="ADMOB_IOS_APP_ID=$ADMOB_IOS_APP_ID" \
-            --dart-define="ADMOB_CHAT_REWARDED_ID=$ADMOB_CHAT_REWARDED_ID" \
-            --dart-define="ADMOB_IMAGE_REWARDED_ID=$ADMOB_IMAGE_REWARDED_ID"
+            --dart-define="ADMOB_ANDROID_CHAT_REWARDED_ID=$ADMOB_ANDROID_CHAT_REWARDED_ID" \
+            --dart-define="ADMOB_ANDROID_IMAGE_REWARDED_ID=$ADMOB_ANDROID_IMAGE_REWARDED_ID" \
+            --dart-define="ADMOB_IOS_CHAT_REWARDED_ID=$ADMOB_IOS_CHAT_REWARDED_ID" \
+            --dart-define="ADMOB_IOS_IMAGE_REWARDED_ID=$ADMOB_IOS_IMAGE_REWARDED_ID"
 
       - name: Build Android app bundle
         env:
@@ -73,8 +77,10 @@ jobs:
           FIREBASE_STORAGE_BUCKET: ${{ vars.FIREBASE_STORAGE_BUCKET }}
           ADMOB_ANDROID_APP_ID: ${{ vars.ADMOB_ANDROID_APP_ID }}
           ADMOB_IOS_APP_ID: ${{ vars.ADMOB_IOS_APP_ID }}
-          ADMOB_CHAT_REWARDED_ID: ${{ vars.ADMOB_CHAT_REWARDED_ID }}
-          ADMOB_IMAGE_REWARDED_ID: ${{ vars.ADMOB_IMAGE_REWARDED_ID }}
+          ADMOB_ANDROID_CHAT_REWARDED_ID: ${{ vars.ADMOB_ANDROID_CHAT_REWARDED_ID }}
+          ADMOB_ANDROID_IMAGE_REWARDED_ID: ${{ vars.ADMOB_ANDROID_IMAGE_REWARDED_ID }}
+          ADMOB_IOS_CHAT_REWARDED_ID: ${{ vars.ADMOB_IOS_CHAT_REWARDED_ID }}
+          ADMOB_IOS_IMAGE_REWARDED_ID: ${{ vars.ADMOB_IOS_IMAGE_REWARDED_ID }}
         run: |
           flutter build appbundle --release \
             --dart-define="TRAVIS_API_BASE_URL=$TRAVIS_API_BASE_URL" \
@@ -85,8 +91,10 @@ jobs:
             --dart-define="FIREBASE_STORAGE_BUCKET=$FIREBASE_STORAGE_BUCKET" \
             --dart-define="ADMOB_ANDROID_APP_ID=$ADMOB_ANDROID_APP_ID" \
             --dart-define="ADMOB_IOS_APP_ID=$ADMOB_IOS_APP_ID" \
-            --dart-define="ADMOB_CHAT_REWARDED_ID=$ADMOB_CHAT_REWARDED_ID" \
-            --dart-define="ADMOB_IMAGE_REWARDED_ID=$ADMOB_IMAGE_REWARDED_ID"
+            --dart-define="ADMOB_ANDROID_CHAT_REWARDED_ID=$ADMOB_ANDROID_CHAT_REWARDED_ID" \
+            --dart-define="ADMOB_ANDROID_IMAGE_REWARDED_ID=$ADMOB_ANDROID_IMAGE_REWARDED_ID" \
+            --dart-define="ADMOB_IOS_CHAT_REWARDED_ID=$ADMOB_IOS_CHAT_REWARDED_ID" \
+            --dart-define="ADMOB_IOS_IMAGE_REWARDED_ID=$ADMOB_IOS_IMAGE_REWARDED_ID"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -129,8 +137,10 @@ jobs:
           FIREBASE_STORAGE_BUCKET: ${{ vars.FIREBASE_STORAGE_BUCKET }}
           ADMOB_ANDROID_APP_ID: ${{ vars.ADMOB_ANDROID_APP_ID }}
           ADMOB_IOS_APP_ID: ${{ vars.ADMOB_IOS_APP_ID }}
-          ADMOB_CHAT_REWARDED_ID: ${{ vars.ADMOB_CHAT_REWARDED_ID }}
-          ADMOB_IMAGE_REWARDED_ID: ${{ vars.ADMOB_IMAGE_REWARDED_ID }}
+          ADMOB_ANDROID_CHAT_REWARDED_ID: ${{ vars.ADMOB_ANDROID_CHAT_REWARDED_ID }}
+          ADMOB_ANDROID_IMAGE_REWARDED_ID: ${{ vars.ADMOB_ANDROID_IMAGE_REWARDED_ID }}
+          ADMOB_IOS_CHAT_REWARDED_ID: ${{ vars.ADMOB_IOS_CHAT_REWARDED_ID }}
+          ADMOB_IOS_IMAGE_REWARDED_ID: ${{ vars.ADMOB_IOS_IMAGE_REWARDED_ID }}
         run: |
           flutter build ios --simulator --no-codesign \
             --dart-define="TRAVIS_API_BASE_URL=$TRAVIS_API_BASE_URL" \
@@ -141,8 +151,10 @@ jobs:
             --dart-define="FIREBASE_STORAGE_BUCKET=$FIREBASE_STORAGE_BUCKET" \
             --dart-define="ADMOB_ANDROID_APP_ID=$ADMOB_ANDROID_APP_ID" \
             --dart-define="ADMOB_IOS_APP_ID=$ADMOB_IOS_APP_ID" \
-            --dart-define="ADMOB_CHAT_REWARDED_ID=$ADMOB_CHAT_REWARDED_ID" \
-            --dart-define="ADMOB_IMAGE_REWARDED_ID=$ADMOB_IMAGE_REWARDED_ID"
+            --dart-define="ADMOB_ANDROID_CHAT_REWARDED_ID=$ADMOB_ANDROID_CHAT_REWARDED_ID" \
+            --dart-define="ADMOB_ANDROID_IMAGE_REWARDED_ID=$ADMOB_ANDROID_IMAGE_REWARDED_ID" \
+            --dart-define="ADMOB_IOS_CHAT_REWARDED_ID=$ADMOB_IOS_CHAT_REWARDED_ID" \
+            --dart-define="ADMOB_IOS_IMAGE_REWARDED_ID=$ADMOB_IOS_IMAGE_REWARDED_ID"
 
       - uses: actions/upload-artifact@v4
         with:

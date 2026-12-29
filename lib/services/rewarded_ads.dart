@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 import '../app_config.dart';
@@ -9,9 +10,7 @@ class RewardedAds {
     required String kind,
     required String userId,
   }) async {
-    final unitId = kind == 'chat'
-        ? AppConfig.chatRewardedAdUnitId
-        : AppConfig.imageRewardedAdUnitId;
+    final unitId = AppConfig.rewardedAdUnitId(kind, defaultTargetPlatform);
     if (unitId.isEmpty) {
       throw StateError('Rewarded ads are not configured for this app build.');
     }

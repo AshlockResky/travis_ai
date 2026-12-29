@@ -2,12 +2,14 @@
 
 TRAVIS AI is a Flutter engineering assistant with account sign-in, model-backed chat, STEP/CAD requests, image generation, chat history, usage balances, and optional rewarded ads. It does not show demo conversations or simulate successful model output.
 
+The app display name is **TRAVIS AI**. Android and iOS builds generate a matching launcher icon: a cyan hexagon with a dark `T`, matching the in-app brand mark.
+
 ## What is connected
 
 - Firebase Authentication handles email/password sign-up, sign-in, and password reset. The backend verifies Firebase ID tokens.
 - Railway PostgreSQL stores chat history, account plans, daily credits, and deduplicated ad-reward transactions. The app does not use Firestore.
 - The backend calls separate Modal endpoints for chat, CAD/STEP generation, and image generation.
-- Optional web search uses DuckDuckGo's no-key Instant Answer API, returning up to 10 related links/snippets to the assistant. It is not a full-web crawler; site blocks and provider rate limits are respected.
+- Optional web context combines DuckDuckGo Instant Answers, Wikipedia summaries, arXiv abstracts, and Hacker News top stories concurrently. It returns up to 10 linked items with source-labeled context, not a full-web crawler. It doesn't rotate regions or evade provider blocks and is rate-limited per account.
 - The optional assistant profile sends a user-entered name, optional self-described gender, and chosen form of address with each model request. TRAVIS never infers a title from gender.
 - Free accounts receive 15 chat/CAD requests and 1 image request per UTC day. A Google-verified rewarded ad adds 5 chat credits or 1 image credit; there is no daily ad-reward cap.
 - Stripe Checkout and the billing portal are available when the backend's Stripe configuration is present.
@@ -28,8 +30,10 @@ Pass these public client settings with `--dart-define` or configure them as GitH
 | `FIREBASE_STORAGE_BUCKET` | Optional Firebase storage bucket |
 | `ADMOB_ANDROID_APP_ID` | Android AdMob app ID |
 | `ADMOB_IOS_APP_ID` | iOS AdMob app ID |
-| `ADMOB_CHAT_REWARDED_ID` | Rewarded ad unit configured to grant `chat_5` / 5 |
-| `ADMOB_IMAGE_REWARDED_ID` | Rewarded ad unit configured to grant `image_1` / 1 |
+| `ADMOB_ANDROID_CHAT_REWARDED_ID` | Android rewarded unit configured to grant item `chat_5`, amount `5` |
+| `ADMOB_ANDROID_IMAGE_REWARDED_ID` | Android rewarded unit configured to grant item `image_1`, amount `1` |
+| `ADMOB_IOS_CHAT_REWARDED_ID` | iOS rewarded unit configured to grant item `chat_5`, amount `5` |
+| `ADMOB_IOS_IMAGE_REWARDED_ID` | iOS rewarded unit configured to grant item `image_1`, amount `1` |
 
 Firebase and AdMob client identifiers are not server secrets. Never put a Firebase service-account JSON, Modal token, or Stripe secret in Flutter defines or this repository. Those belong in Railway's environment variables; see the backend repository README.
 
@@ -44,7 +48,7 @@ flutter run \
   --dart-define=FIREBASE_PROJECT_ID=YOUR_PROJECT_ID
 ```
 
-The app remains in a setup state until Firebase client settings are supplied. Without AdMob IDs, sign-in and the app can still run, but rewarded ads are disabled. Configure AdMob's server-side verification URL as `https://YOUR_RAILWAY_API/ads/ssv`; the backend verifies Google's signed callback and only then adds credits.
+The app remains in a setup state until Firebase client settings are supplied. Without AdMob IDs, sign-in and the app can still run, but rewarded ads are disabled. Android and iOS need separate AdMob app and ad-unit IDs. Configure the server-side verification callback for each rewarded ad unit as `https://YOUR_RAILWAY_API/ads/ssv`; the backend verifies Google's signed callback and only then adds credits.
 
 ## Android and iOS builds
 

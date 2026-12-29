@@ -13,10 +13,14 @@ class AppConfig {
   static const androidAdMobAppId =
       String.fromEnvironment('ADMOB_ANDROID_APP_ID');
   static const iosAdMobAppId = String.fromEnvironment('ADMOB_IOS_APP_ID');
-  static const chatRewardedAdUnitId =
-      String.fromEnvironment('ADMOB_CHAT_REWARDED_ID');
-  static const imageRewardedAdUnitId =
-      String.fromEnvironment('ADMOB_IMAGE_REWARDED_ID');
+  static const androidChatRewardedAdUnitId =
+      String.fromEnvironment('ADMOB_ANDROID_CHAT_REWARDED_ID');
+  static const androidImageRewardedAdUnitId =
+      String.fromEnvironment('ADMOB_ANDROID_IMAGE_REWARDED_ID');
+  static const iosChatRewardedAdUnitId =
+      String.fromEnvironment('ADMOB_IOS_CHAT_REWARDED_ID');
+  static const iosImageRewardedAdUnitId =
+      String.fromEnvironment('ADMOB_IOS_IMAGE_REWARDED_ID');
 
   static bool get firebaseConfigured =>
       firebaseApiKey.isNotEmpty &&
@@ -30,9 +34,23 @@ class AppConfig {
         : platform == TargetPlatform.iOS
             ? iosAdMobAppId
             : '';
+    final chatUnitId = rewardedAdUnitId('chat', platform);
+    final imageUnitId = rewardedAdUnitId('image', platform);
     return appId.isNotEmpty &&
-        chatRewardedAdUnitId.isNotEmpty &&
-        imageRewardedAdUnitId.isNotEmpty;
+        chatUnitId.isNotEmpty &&
+        imageUnitId.isNotEmpty;
+  }
+
+  static String rewardedAdUnitId(String kind, TargetPlatform platform) {
+    if (platform == TargetPlatform.android) {
+      return kind == 'chat'
+          ? androidChatRewardedAdUnitId
+          : androidImageRewardedAdUnitId;
+    }
+    if (platform == TargetPlatform.iOS) {
+      return kind == 'chat' ? iosChatRewardedAdUnitId : iosImageRewardedAdUnitId;
+    }
+    return '';
   }
 
   static FirebaseOptions get firebaseOptions => FirebaseOptions(
