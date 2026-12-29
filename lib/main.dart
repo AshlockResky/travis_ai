@@ -9,6 +9,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app_config.dart';
+import 'legal_documents.dart';
 import 'services/rewarded_ads.dart';
 import 'services/travis_api.dart';
 
@@ -153,10 +154,474 @@ class AuthGate extends StatelessWidget {
         }
         final user = snapshot.data;
         if (user == null) return const SignInScreen();
-        return ChatScreen(user: user, adsReady: adsReady);
+        return LegalGate(user: user, adsReady: adsReady);
       },
     );
   }
+}
+
+class LegalGate extends StatefulWidget {
+  const LegalGate({required this.user, required this.adsReady, super.key});
+
+  final User user;
+  final bool adsReady;
+
+  @override
+  State<LegalGate> createState() => _LegalGateState();
+}
+
+class _LegalGateState extends State<LegalGate> {
+  Map<String, dynamic>? _status;
+  String? _error;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final api = TravisApi(widget.user);
+    try {
+      final status = await api.getLegalStatus();
+      if (mounted) setState(() => _status = status);
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      api.close();
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_error != null) {
+      return Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const TravisMark(size: 64),
+                const SizedBox(height: 18),
+                const Text('Could not load your consent status',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 10),
+                Text(_error!, textAlign: TextAlign.center),
+                const SizedBox(height: 14),
+                FilledButton(onPressed: _refresh, child: const Text('Retry')),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    final status = _status ?? const <String, dynamic>{};
+    return switch (status['status']) {
+      'active' => ChatScreen(user: widget.user, adsReady: widget.adsReady),
+      'guardian_pending' => GuardianPendingScreen(
+          user: widget.user,
+          status: status,
+          onRefresh: _refresh,
+        ),
+      _ => LegalConsentScreen(user: widget.user, onComplete: _refresh),
+    };
+  }
+}
+
+class LegalConsentScreen extends StatefulWidget {
+  const LegalConsentScreen({
+    required this.user,
+    required this.onComplete,
+    super.key,
+  });
+
+  final User user;
+  final VoidCallback onComplete;
+
+  @override
+  State<LegalConsentScreen> createState() => _LegalConsentScreenState();
+}
+
+class _LegalConsentScreenState extends State<LegalConsentScreen> {
+  final _guardianEmail = TextEditingController();
+  DateTime? _birthDate;
+  bool _termsAccepted = false;
+  bool _privacyAcknowledged = false;
+  bool _trainingOptIn = false;
+  bool _busy = false;
+  String? _error;
+
+  bool get _isMinor =>
+      _birthDate != null && _ageOn(_birthDate!, DateTime.now()) < 18;
+
+  @override
+  void dispose() {
+    _guardianEmail.dispose();
+    super.dispose();
+  }
+
+  int _ageOn(DateTime birthDate, DateTime today) {
+    final birthdayNotReached =
+        today.month < birthDate.month ||
+            (today.month == birthDate.month && today.day < birthDate.day);
+    return today.year - birthDate.year - (birthdayNotReached ? 1 : 0);
+  }
+
+  Future<void> _chooseBirthDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _birthDate ?? DateTime(today.year - 18, today.month, today.day),
+      firstDate: DateTime(1900),
+      lastDate: today,
+      helpText: 'Your date of birth',
+    );
+    if (selected != null) {
+      setState(() {
+        _birthDate = selected;
+        if (_isMinor) _trainingOptIn = false;
+      });
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_birthDate == null) {
+      setState(() => _error = 'Choose your date of birth to continue.');
+      return;
+    }
+    if (!_termsAccepted || !_privacyAcknowledged) {
+      setState(() => _error = 'Review and accept the Terms and Privacy Policy.');
+      return;
+    }
+    if (_isMinor &&
+        !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+            .hasMatch(_guardianEmail.text.trim())) {
+      setState(() => _error = 'Enter a valid parent or legal guardian email.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final api = TravisApi(widget.user);
+    try {
+      await api.acceptLegal(
+        birthDate: _birthDate!.toIso8601String().substring(0, 10),
+        acceptTerms: _termsAccepted,
+        acceptPrivacy: _privacyAcknowledged,
+        trainingOptIn: !_isMinor && _trainingOptIn,
+        guardianEmail: _isMinor ? _guardianEmail.text.trim() : null,
+      );
+      widget.onComplete();
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      api.close();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Before you start')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Card(
+              color: _surface,
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const TravisMark(size: 52),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'TRAVIS AI',
+                      textAlign: TextAlign.center,
+                      style:
+                          TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Powered by Ashlock AI',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white60),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      'Your account needs current Terms and Privacy consent. '
+                      'Users under 18 need a parent or legal guardian to confirm by email.',
+                      style: TextStyle(height: 1.45),
+                    ),
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      onPressed: _busy ? null : _chooseBirthDate,
+                      icon: const Icon(Icons.calendar_month_outlined),
+                      label: Text(_birthDate == null
+                          ? 'Choose date of birth'
+                          : 'Date of birth: ${_birthDate!.year.toString().padLeft(4, '0')}-${_birthDate!.month.toString().padLeft(2, '0')}-${_birthDate!.day.toString().padLeft(2, '0')}'),
+                    ),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _termsAccepted,
+                      onChanged: _busy
+                          ? null
+                          : (value) =>
+                              setState(() => _termsAccepted = value ?? false),
+                      title: const Text('I accept the Terms of Service'),
+                      secondary: TextButton(
+                        onPressed: () => _showLegalDocument(
+                          context,
+                          'Terms of Service',
+                          termsOfService,
+                        ),
+                        child: const Text('Read'),
+                      ),
+                    ),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _privacyAcknowledged,
+                      onChanged: _busy
+                          ? null
+                          : (value) => setState(
+                              () => _privacyAcknowledged = value ?? false),
+                      title: const Text('I have read the Privacy Policy'),
+                      secondary: TextButton(
+                        onPressed: () => _showLegalDocument(
+                          context,
+                          'Privacy Policy',
+                          privacyPolicy,
+                        ),
+                        child: const Text('Read'),
+                      ),
+                    ),
+                    if (_birthDate != null && _isMinor) ...[
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Parent or legal guardian email',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _guardianEmail,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email],
+                        decoration: const InputDecoration(
+                          labelText: 'Guardian email',
+                          prefixIcon: Icon(Icons.family_restroom),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'We will send a one-time link. The account stays locked until the guardian presses Confirm.',
+                        style: TextStyle(color: Colors.white60, fontSize: 12),
+                      ),
+                    ],
+                    if (_birthDate != null && !_isMinor) ...[
+                      const Divider(height: 28),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: _trainingOptIn,
+                        onChanged: _busy
+                            ? null
+                            : (value) =>
+                                setState(() => _trainingOptIn = value ?? false),
+                        title: const Text(
+                          'Allow eligible chats for future model improvement',
+                        ),
+                        subtitle: const Text(
+                          'Optional and off by default. This MVP has no active training pipeline.',
+                        ),
+                      ),
+                    ],
+                    if (_error != null) ...[
+                      const SizedBox(height: 10),
+                      Text(_error!,
+                          style: const TextStyle(color: Colors.orangeAccent)),
+                    ],
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: _busy ? null : _submit,
+                      child: _busy
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(_isMinor
+                              ? 'Send guardian confirmation'
+                              : 'Accept and continue'),
+                    ),
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => FirebaseAuth.instance.signOut(),
+                      child: const Text('Sign out'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class GuardianPendingScreen extends StatefulWidget {
+  const GuardianPendingScreen({
+    required this.user,
+    required this.status,
+    required this.onRefresh,
+    super.key,
+  });
+
+  final User user;
+  final Map<String, dynamic> status;
+  final Future<void> Function() onRefresh;
+
+  @override
+  State<GuardianPendingScreen> createState() => _GuardianPendingScreenState();
+}
+
+class _GuardianPendingScreenState extends State<GuardianPendingScreen> {
+  bool _busy = false;
+  String? _message;
+
+  Future<void> _resend() async {
+    final birthDate = widget.status['birth_date'];
+    final guardianEmail = widget.status['guardian_email'];
+    if (birthDate is! String || guardianEmail is! String) {
+      setState(() => _message = 'Could not load guardian confirmation details.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    final api = TravisApi(widget.user);
+    try {
+      await api.acceptLegal(
+        birthDate: birthDate,
+        acceptTerms: true,
+        acceptPrivacy: true,
+        guardianEmail: guardianEmail,
+      );
+      if (mounted) setState(() => _message = 'A new confirmation email was sent.');
+    } catch (error) {
+      if (mounted) setState(() => _message = error.toString());
+    } finally {
+      api.close();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final guardianEmail = widget.status['guardian_email'] as String? ?? 'guardian';
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Guardian confirmation'),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh confirmation status',
+            onPressed: widget.onRefresh,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const TravisMark(size: 68),
+                const SizedBox(height: 18),
+                const Text(
+                  'Waiting for your guardian',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'A confirmation link was sent to $guardianEmail. '
+                  'TRAVIS stays locked until the parent or legal guardian confirms.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70, height: 1.45),
+                ),
+                const SizedBox(height: 14),
+                if (_message != null)
+                  Text(_message!, textAlign: TextAlign.center),
+                const SizedBox(height: 8),
+                FilledButton.tonal(
+                  onPressed: _busy ? null : _resend,
+                  child: Text(_busy ? 'Sending...' : 'Resend confirmation email'),
+                ),
+                TextButton(
+                  onPressed: widget.onRefresh,
+                  child: const Text('I have confirmed — refresh'),
+                ),
+                TextButton(
+                  onPressed: () => FirebaseAuth.instance.signOut(),
+                  child: const Text('Sign out'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+void _showLegalDocument(BuildContext context, String title, String content) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: _surface,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.88,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
+              child: Text(title,
+                  style: const TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.w800)),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                child: SelectableText(content,
+                    style: const TextStyle(height: 1.5)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class SignInScreen extends StatefulWidget {
@@ -1307,6 +1772,22 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                         _connectGithub();
                       },
               ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.privacy_tip_outlined, color: _accent),
+                title: const Text('Privacy settings'),
+                subtitle: const Text('Model-improvement consent and account data'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _showPrivacyControls();
+                },
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.description_outlined, color: _accent),
+                title: const Text('Terms and Privacy Policy'),
+                onTap: () => _showLegalDocumentPicker(context),
+              ),
               const SizedBox(height: 16),
               if (!isPro)
                 FilledButton.icon(
@@ -1333,11 +1814,96 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                 },
                 child: const Text('Sign out'),
               ),
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  _confirmDeleteAccount();
+                },
+                style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+                child: const Text('Delete account and data'),
+              ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  Future<void> _showPrivacyControls() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _surface,
+      showDragHandle: true,
+      builder: (context) => PrivacyControls(api: _api),
+    );
+  }
+
+  void _showLegalDocumentPicker(BuildContext context) {
+    Navigator.pop(context);
+    showModalBottomSheet<void>(
+      context: this.context,
+      backgroundColor: _surface,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              title: const Text('Terms of Service'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _showLegalDocument(
+                  this.context,
+                  'Terms of Service',
+                  termsOfService,
+                );
+              },
+            ),
+            ListTile(
+              title: const Text('Privacy Policy'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _showLegalDocument(
+                  this.context,
+                  'Privacy Policy',
+                  privacyPolicy,
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete your account?'),
+        content: const Text(
+          'This permanently deletes your TRAVIS profile, chats, credits, and linked account data. This cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+            child: const Text('Delete account'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await _api.deleteAccount();
+      await FirebaseAuth.instance.signOut();
+    } catch (error) {
+      _showMessage(error.toString());
+    }
   }
 
   Future<void> _editProfile() async {
@@ -1347,6 +1913,104 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       backgroundColor: _surface,
       showDragHandle: true,
       builder: (context) => ProfileEditor(api: _api),
+    );
+  }
+}
+
+class PrivacyControls extends StatefulWidget {
+  const PrivacyControls({required this.api, super.key});
+
+  final TravisApi api;
+
+  @override
+  State<PrivacyControls> createState() => _PrivacyControlsState();
+}
+
+class _PrivacyControlsState extends State<PrivacyControls> {
+  bool _loading = true;
+  bool _saving = false;
+  bool _isMinor = false;
+  bool _trainingOptIn = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final status = await widget.api.getLegalStatus();
+      if (mounted) {
+        setState(() {
+          _isMinor = status['is_minor'] == true;
+          _trainingOptIn = status['training_opt_in'] == true;
+        });
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _update(bool enabled) async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.api.setTrainingConsent(enabled);
+      if (mounted) setState(() => _trainingOptIn = enabled);
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Privacy settings',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            if (_loading)
+              const Center(child: CircularProgressIndicator())
+            else ...[
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _trainingOptIn,
+                onChanged: _saving || _isMinor ? null : _update,
+                title: const Text('Optional model improvement'),
+                subtitle: Text(
+                  _isMinor
+                      ? 'Unavailable for accounts under 18.'
+                      : 'Off by default. This MVP records your choice but has no active training pipeline.',
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Turning this off withdraws your permission for future eligible use. It does not change chat history or remove data already held by service providers.',
+                style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.4),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: const TextStyle(color: Colors.orangeAccent)),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

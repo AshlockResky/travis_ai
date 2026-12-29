@@ -8,6 +8,8 @@ The app display name is **TRAVIS AI**. Android and iOS builds generate a matchin
 
 - Firebase Authentication handles email/password sign-up, sign-in, and password reset. The backend verifies Firebase ID tokens.
 - Railway PostgreSQL stores chat history, account plans, daily credits, and deduplicated ad-reward transactions. The app does not use Firestore.
+- Sign-in is gated by current Terms and Privacy acceptance. Users under 18 require active guardian email confirmation; adult-only model-improvement consent is optional and off by default. This MVP records that choice but has no active training pipeline.
+- Privacy settings let adults withdraw model-improvement consent and request account deletion, which cancels a stored subscription, removes TRAVIS database records, and deletes the Firebase account.
 - The backend calls separate Modal endpoints for chat, CAD/STEP generation, and image generation.
 - Optional web context combines DuckDuckGo Instant Answers, Wikipedia summaries, arXiv abstracts, and Hacker News top stories concurrently. It returns up to 10 linked items with source-labeled context, not a full-web crawler. It doesn't rotate regions or evade provider blocks and is rate-limited per account.
 - The optional assistant profile sends a user-entered name, optional self-described gender, and chosen form of address with each model request. TRAVIS never infers a title from gender.
@@ -37,6 +39,8 @@ Pass these public client settings with `--dart-define` or configure them as GitH
 | `ADMOB_IOS_IMAGE_REWARDED_ID` | iOS rewarded unit configured to grant item `image_1`, amount `1` |
 
 Firebase and AdMob client identifiers are not server secrets. Never put a Firebase service-account JSON, Modal token, or Stripe secret in Flutter defines or this repository. Those belong in Railway's environment variables; see the backend repository README.
+
+The backend also requires SMTP sender credentials and a public HTTPS API base URL to activate under-18 accounts. Without working email delivery, guardian-required accounts remain locked.
 
 Use the Firebase app ID registered for each platform. For local builds, supply the values explicitly, for example:
 

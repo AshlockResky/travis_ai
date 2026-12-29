@@ -23,6 +23,31 @@ class TravisApi {
 
   Future<Map<String, dynamic>> getUsage() => _request('GET', '/usage');
 
+  Future<Map<String, dynamic>> getLegalStatus() =>
+      _request('GET', '/legal/status');
+
+  Future<Map<String, dynamic>> acceptLegal({
+    required String birthDate,
+    required bool acceptTerms,
+    required bool acceptPrivacy,
+    bool trainingOptIn = false,
+    String? guardianEmail,
+  }) =>
+      _request('POST', '/legal/accept', body: {
+        'birth_date': birthDate,
+        'accept_terms': acceptTerms,
+        'accept_privacy': acceptPrivacy,
+        'training_opt_in': trainingOptIn,
+        if (guardianEmail != null) 'guardian_email': guardianEmail,
+      });
+
+  Future<Map<String, dynamic>> setTrainingConsent(bool enabled) =>
+      _request('PUT', '/legal/training', body: {'enabled': enabled});
+
+  Future<void> deleteAccount() async {
+    await _request('DELETE', '/account');
+  }
+
   Future<Map<String, dynamic>> getProfile() => _request('GET', '/profile');
 
   Future<Map<String, dynamic>> saveProfile(Map<String, dynamic> profile) =>
