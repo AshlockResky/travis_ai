@@ -1,12 +1,12 @@
-name: Build TRAVIS APK + AAB
+name: Build TRAVIS AI apps
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   workflow_dispatch:
 
 jobs:
-  build:
+  android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,32 +18,133 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.0'
-          channel: 'stable'
+          flutter-version: "3.24.0"
+          channel: stable
           cache: true
 
-      # Generate only the missing platform scaffolding at the Flutter project root.
-      - name: Generate platform scaffolding
+      - name: Generate Android and iOS scaffolding
         run: |
           flutter create --org com.travisai --project-name travis_ai --platforms=android,ios .
+          git restore lib pubspec.yaml
 
-      # Keep the committed app source and manifest instead of generated templates.
-      - name: Restore TRAVIS source
-        run: git restore lib pubspec.yaml
+      - name: Set Android app name and AdMob app ID
+        env:
+          ADMOB_ANDROID_APP_ID: ${{ vars.ADMOB_ANDROID_APP_ID }}
+        run: python3 tool/configure_platforms.py
 
-      - name: Install dependencies
+      - name: Install Flutter packages
         run: flutter pub get
 
-      - name: Build Debug APK
-        run: flutter build apk --debug
+      - name: Analyze Flutter app
+        run: flutter analyze
 
-      - name: Build Release AAB
-        run: flutter build appbundle --release
+      - name: Build Android APK
+        env:
+          TRAVIS_API_BASE_URL: ${{ vars.TRAVIS_API_BASE_URL }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_STORAGE_BUCKET: ${{ vars.FIREBASE_STORAGE_BUCKET }}
+          ADMOB_ANDROID_APP_ID: ${{ vars.ADMOB_ANDROID_APP_ID }}
+          ADMOB_IOS_APP_ID: ${{ vars.ADMOB_IOS_APP_ID }}
+          ADMOB_CHAT_REWARDED_ID: ${{ vars.ADMOB_CHAT_REWARDED_ID }}
+          ADMOB_IMAGE_REWARDED_ID: ${{ vars.ADMOB_IMAGE_REWARDED_ID }}
+        run: |
+          flutter build apk --debug \
+            --dart-define="TRAVIS_API_BASE_URL=$TRAVIS_API_BASE_URL" \
+            --dart-define="FIREBASE_API_KEY=$FIREBASE_API_KEY" \
+            --dart-define="FIREBASE_APP_ID=$FIREBASE_APP_ID" \
+            --dart-define="FIREBASE_MESSAGING_SENDER_ID=$FIREBASE_MESSAGING_SENDER_ID" \
+            --dart-define="FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID" \
+            --dart-define="FIREBASE_STORAGE_BUCKET=$FIREBASE_STORAGE_BUCKET" \
+            --dart-define="ADMOB_ANDROID_APP_ID=$ADMOB_ANDROID_APP_ID" \
+            --dart-define="ADMOB_IOS_APP_ID=$ADMOB_IOS_APP_ID" \
+            --dart-define="ADMOB_CHAT_REWARDED_ID=$ADMOB_CHAT_REWARDED_ID" \
+            --dart-define="ADMOB_IMAGE_REWARDED_ID=$ADMOB_IMAGE_REWARDED_ID"
 
-      - name: Upload Artifacts
-        uses: actions/upload-artifact@v4
+      - name: Build Android app bundle
+        env:
+          TRAVIS_API_BASE_URL: ${{ vars.TRAVIS_API_BASE_URL }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_ANDROID_APP_ID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_STORAGE_BUCKET: ${{ vars.FIREBASE_STORAGE_BUCKET }}
+          ADMOB_ANDROID_APP_ID: ${{ vars.ADMOB_ANDROID_APP_ID }}
+          ADMOB_IOS_APP_ID: ${{ vars.ADMOB_IOS_APP_ID }}
+          ADMOB_CHAT_REWARDED_ID: ${{ vars.ADMOB_CHAT_REWARDED_ID }}
+          ADMOB_IMAGE_REWARDED_ID: ${{ vars.ADMOB_IMAGE_REWARDED_ID }}
+        run: |
+          flutter build appbundle --release \
+            --dart-define="TRAVIS_API_BASE_URL=$TRAVIS_API_BASE_URL" \
+            --dart-define="FIREBASE_API_KEY=$FIREBASE_API_KEY" \
+            --dart-define="FIREBASE_APP_ID=$FIREBASE_APP_ID" \
+            --dart-define="FIREBASE_MESSAGING_SENDER_ID=$FIREBASE_MESSAGING_SENDER_ID" \
+            --dart-define="FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID" \
+            --dart-define="FIREBASE_STORAGE_BUCKET=$FIREBASE_STORAGE_BUCKET" \
+            --dart-define="ADMOB_ANDROID_APP_ID=$ADMOB_ANDROID_APP_ID" \
+            --dart-define="ADMOB_IOS_APP_ID=$ADMOB_IOS_APP_ID" \
+            --dart-define="ADMOB_CHAT_REWARDED_ID=$ADMOB_CHAT_REWARDED_ID" \
+            --dart-define="ADMOB_IMAGE_REWARDED_ID=$ADMOB_IMAGE_REWARDED_ID"
+
+      - uses: actions/upload-artifact@v4
         with:
-          name: travis-android-build
+          name: travis-android
           path: |
             build/app/outputs/flutter-apk/app-debug.apk
             build/app/outputs/bundle/release/app-release.aab
+
+  ios-simulator:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.0"
+          channel: stable
+          cache: true
+
+      - name: Generate iOS scaffolding
+        run: |
+          flutter create --org com.travisai --project-name travis_ai --platforms=ios .
+          git restore lib pubspec.yaml
+
+      - name: Set iOS app name and AdMob app ID
+        env:
+          ADMOB_IOS_APP_ID: ${{ vars.ADMOB_IOS_APP_ID }}
+        run: python3 tool/configure_platforms.py
+
+      - name: Install Flutter packages
+        run: flutter pub get
+
+      - name: Build iOS Simulator app
+        env:
+          TRAVIS_API_BASE_URL: ${{ vars.TRAVIS_API_BASE_URL }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_IOS_APP_ID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_STORAGE_BUCKET: ${{ vars.FIREBASE_STORAGE_BUCKET }}
+          ADMOB_ANDROID_APP_ID: ${{ vars.ADMOB_ANDROID_APP_ID }}
+          ADMOB_IOS_APP_ID: ${{ vars.ADMOB_IOS_APP_ID }}
+          ADMOB_CHAT_REWARDED_ID: ${{ vars.ADMOB_CHAT_REWARDED_ID }}
+          ADMOB_IMAGE_REWARDED_ID: ${{ vars.ADMOB_IMAGE_REWARDED_ID }}
+        run: |
+          flutter build ios --simulator --no-codesign \
+            --dart-define="TRAVIS_API_BASE_URL=$TRAVIS_API_BASE_URL" \
+            --dart-define="FIREBASE_API_KEY=$FIREBASE_API_KEY" \
+            --dart-define="FIREBASE_APP_ID=$FIREBASE_APP_ID" \
+            --dart-define="FIREBASE_MESSAGING_SENDER_ID=$FIREBASE_MESSAGING_SENDER_ID" \
+            --dart-define="FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID" \
+            --dart-define="FIREBASE_STORAGE_BUCKET=$FIREBASE_STORAGE_BUCKET" \
+            --dart-define="ADMOB_ANDROID_APP_ID=$ADMOB_ANDROID_APP_ID" \
+            --dart-define="ADMOB_IOS_APP_ID=$ADMOB_IOS_APP_ID" \
+            --dart-define="ADMOB_CHAT_REWARDED_ID=$ADMOB_CHAT_REWARDED_ID" \
+            --dart-define="ADMOB_IMAGE_REWARDED_ID=$ADMOB_IMAGE_REWARDED_ID"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: travis-ios-simulator
+          path: build/ios/iphonesimulator/Runner.app

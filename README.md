@@ -1,2 +1,53 @@
-# travis_ai
-TRAVIS AI - Engineering &amp; Personal Assistant
+# TRAVIS AI
+
+TRAVIS AI is a Flutter engineering assistant with account sign-in, model-backed chat, STEP/CAD requests, image generation, chat history, usage balances, and optional rewarded ads. It does not show demo conversations or simulate successful model output.
+
+## What is connected
+
+- Firebase Authentication handles email/password sign-up, sign-in, and password reset. The backend verifies Firebase ID tokens.
+- Railway PostgreSQL stores chat history, account plans, daily credits, and deduplicated ad-reward transactions. The app does not use Firestore.
+- The backend calls separate Modal endpoints for chat, CAD/STEP generation, and image generation.
+- Optional web search uses DuckDuckGo's no-key Instant Answer API, returning up to 10 related links/snippets to the assistant. It is not a full-web crawler; site blocks and provider rate limits are respected.
+- The optional assistant profile sends a user-entered name, optional self-described gender, and chosen form of address with each model request. TRAVIS never infers a title from gender.
+- Free accounts receive 15 chat/CAD requests and 1 image request per UTC day. A Google-verified rewarded ad adds 5 chat credits or 1 image credit; there is no daily ad-reward cap.
+- Stripe Checkout and the billing portal are available when the backend's Stripe configuration is present.
+
+Generated CAD is not certified engineering output. Review geometry and dimensions before manufacturing or relying on it.
+
+## Required build configuration
+
+Pass these public client settings with `--dart-define` or configure them as GitHub Actions repository variables/secrets:
+
+| Define | Value |
+| --- | --- |
+| `TRAVIS_API_BASE_URL` | Public Railway API URL, with no trailing slash |
+| `FIREBASE_API_KEY` | Firebase app's public API key |
+| `FIREBASE_APP_ID` | Firebase app ID for the target platform (`FIREBASE_ANDROID_APP_ID` / `FIREBASE_IOS_APP_ID` in Actions) |
+| `FIREBASE_MESSAGING_SENDER_ID` | Firebase project sender ID |
+| `FIREBASE_PROJECT_ID` | Firebase project ID |
+| `FIREBASE_STORAGE_BUCKET` | Optional Firebase storage bucket |
+| `ADMOB_ANDROID_APP_ID` | Android AdMob app ID |
+| `ADMOB_IOS_APP_ID` | iOS AdMob app ID |
+| `ADMOB_CHAT_REWARDED_ID` | Rewarded ad unit configured to grant `chat_5` / 5 |
+| `ADMOB_IMAGE_REWARDED_ID` | Rewarded ad unit configured to grant `image_1` / 1 |
+
+Firebase and AdMob client identifiers are not server secrets. Never put a Firebase service-account JSON, Modal token, or Stripe secret in Flutter defines or this repository. Those belong in Railway's environment variables; see the backend repository README.
+
+Use the Firebase app ID registered for each platform. For local builds, supply the values explicitly, for example:
+
+```sh
+flutter run \
+  --dart-define=TRAVIS_API_BASE_URL=https://YOUR_RAILWAY_API \
+  --dart-define=FIREBASE_API_KEY=YOUR_FIREBASE_API_KEY \
+  --dart-define=FIREBASE_APP_ID=YOUR_PLATFORM_FIREBASE_APP_ID \
+  --dart-define=FIREBASE_MESSAGING_SENDER_ID=YOUR_SENDER_ID \
+  --dart-define=FIREBASE_PROJECT_ID=YOUR_PROJECT_ID
+```
+
+The app remains in a setup state until Firebase client settings are supplied. Without AdMob IDs, sign-in and the app can still run, but rewarded ads are disabled. Configure AdMob's server-side verification URL as `https://YOUR_RAILWAY_API/ads/ssv`; the backend verifies Google's signed callback and only then adds credits.
+
+## Android and iOS builds
+
+The GitHub Actions workflow creates platform scaffolding and uploads an Android debug APK, an Android release AAB, and an iOS Simulator `.app`. The AAB is a build artifact, not Play Store-ready: release signing requires your Android upload keystore. The simulator app is not installable on iPhones. An App Store IPA requires Apple signing certificates, provisioning profiles, and a configured Apple Developer team.
+
+Before public release, set up Firebase Auth's email/password provider, configure AdMob rewarded units and SSV, deploy the Modal model endpoints, create the Stripe product/price and webhook, and add platform signing credentials.
