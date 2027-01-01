@@ -854,6 +854,9 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
+  static const _maxDailyImages = 4;
+  static const _dailyFreeImages = 1;
+
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _input = TextEditingController();
   final _scroll = ScrollController();
@@ -876,6 +879,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   bool _loadingUsage = false;
   bool _waitingForReward = false;
   bool _webSearchEnabled = false;
+
+  bool get _imageRewardLimitReached {
+    final bonusImages = (_usage?['bonus_images'] as num?)?.toInt() ?? 0;
+    return bonusImages >= _maxDailyImages - _dailyFreeImages;
+  }
 
   bool get _nativeStoreBilling =>
       !kIsWeb &&
@@ -1065,6 +1073,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _watchAd(String kind) async {
+    if (kind == 'image' && _imageRewardLimitReached) {
+      _showMessage('Daily image limit reached (4 images).');
+      return;
+    }
     if (!widget.adsReady || _waitingForReward) {
       _showMessage('Rewarded ads are not configured for this build yet.');
       return;
@@ -1677,7 +1689,22 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   ],
                 ),
               ),
-            if (rewardAction && widget.adsReady)
+            if (rewardAction &&
+                _mode == AssistantMode.image &&
+                _imageRewardLimitReached)
+              const Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    'Daily image limit reached (4 images).',
+                    style: TextStyle(color: Colors.white60, fontSize: 12),
+                  ),
+                ),
+              ),
+            if (rewardAction &&
+                widget.adsReady &&
+                !(_mode == AssistantMode.image && _imageRewardLimitReached))
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(

@@ -14,7 +14,7 @@ The app display name is **TRAVIS AI**. Android and iOS builds generate a matchin
 - Optional web context combines DuckDuckGo Instant Answers, Wikipedia summaries, arXiv abstracts, and Hacker News top stories concurrently. It returns up to 10 linked items with source-labeled context, not a full-web crawler. It doesn't rotate regions or evade provider blocks and is rate-limited per account.
 - The optional assistant profile sends a user-entered name, optional self-described gender, and chosen form of address with each model request. TRAVIS never infers a title from gender.
 - GitHub is an optional read-only connection. After the backend's GitHub App is configured, choose **Connect**, install it only on repositories you select, then choose one repository in chat to include a small amount of relevant code as context. TRAVIS does not write to repositories or create commits.
-- Free accounts receive 10 chat/CAD requests and 1 image request per UTC day. A Google-verified rewarded ad adds 4 chat credits or 1 image credit; there is no daily ad-reward cap.
+- Free accounts receive 10 chat/CAD requests and 1 image request per UTC day. A Google-verified rewarded ad adds 4 chat credits or 1 image credit. The app offers at most 3 image ad rewards per UTC day (4 images total including the daily free image); the backend must enforce the same cap for it to be tamper-resistant. Chat ad rewards have no daily cap.
 - Native Android subscriptions use Google Play Billing; native iOS subscriptions use Apple In-App Purchase. Web subscriptions continue to use Stripe. The store product ID defaults to `travis_pro_monthly`.
 
 Generated CAD is not certified engineering output. Review geometry and dimensions before manufacturing or relying on it.
