@@ -55,12 +55,14 @@ class TravisApi {
 
   Future<Map<String, dynamic>> sendMessage(
     String text, {
+    String mode = 'chat',
     String? sessionId,
     bool webSearch = false,
     String? githubRepository,
   }) =>
       _request('POST', '/chat', body: {
         'text': text,
+        'mode': mode,
         if (sessionId != null) 'session_id': sessionId,
         if (webSearch) 'web_search': true,
         if (githubRepository != null) 'github_repository': githubRepository,

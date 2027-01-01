@@ -823,7 +823,7 @@ String _authError(String code) {
   };
 }
 
-enum AssistantMode { chat, cad, image }
+enum AssistantMode { chat, engineer, cad, image }
 
 class TravisMessage {
   const TravisMessage({
@@ -1016,10 +1016,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _scrollToBottom();
     try {
       late TravisMessage reply;
-      if (_mode == AssistantMode.chat) {
+      if (_mode == AssistantMode.chat || _mode == AssistantMode.engineer) {
         final result =
             await _api.sendMessage(
           prompt,
+          mode: _mode == AssistantMode.engineer ? 'engineer' : 'chat',
           sessionId: _sessionId,
           webSearch: _webSearchEnabled,
           githubRepository: _githubRepository,
@@ -1054,7 +1055,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         setState(() {
           _messages.add(reply);
         });
-        if (_mode != AssistantMode.chat) {
+        if (_mode != AssistantMode.chat && _mode != AssistantMode.engineer) {
           _webSearchEnabled = false;
         }
         await _loadUsage();
@@ -1317,8 +1318,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         children: [
           _usagePanel(),
           _modeSelector(),
-          if (_mode == AssistantMode.chat) _webSearchControl(),
-          if (_mode == AssistantMode.chat) _githubContextControl(),
+          if (_mode == AssistantMode.chat || _mode == AssistantMode.engineer)
+            _webSearchControl(),
+          if (_mode == AssistantMode.chat || _mode == AssistantMode.engineer)
+            _githubContextControl(),
           Expanded(child: _messageList()),
           _composer(),
         ],
@@ -1400,6 +1403,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
         children: [
           _modeChip(AssistantMode.chat, 'Chat', Icons.chat_bubble_outline),
+          _modeChip(
+            AssistantMode.engineer,
+            'Engineer',
+            Icons.precision_manufacturing_outlined,
+          ),
           _modeChip(AssistantMode.cad, 'CAD / STEP', Icons.view_in_ar_outlined),
           _modeChip(AssistantMode.image, 'Image', Icons.image_outlined),
         ],
@@ -1516,7 +1524,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     ? 'Describe a part to generate a CAD artifact.'
                     : _mode == AssistantMode.image
                         ? 'Describe an image to create.'
-                        : 'Ask a question, plan a project, or explore an idea.',
+                        : _mode == AssistantMode.engineer
+                            ? 'Ask for precise engineering, code, or math help.'
+                            : 'Ask a question, plan a project, or explore an idea.',
                 style: const TextStyle(color: Colors.white60),
                 textAlign: TextAlign.center,
               ),
@@ -1652,6 +1662,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   Widget _composer() {
     final hint = switch (_mode) {
       AssistantMode.chat => 'Message TRAVIS...',
+      AssistantMode.engineer => 'Describe the engineering task...',
       AssistantMode.cad => 'Describe a part to create as STEP...',
       AssistantMode.image => 'Describe the image to generate...',
     };
