@@ -1,6 +1,6 @@
 # TRAVIS AI
 
-TRAVIS AI, powered by Ashlock AI, is a multi-domain digital and software technology assistant with advanced technology workflows, account sign-in, model-backed chat, STEP/CAD requests, image generation, GitHub code context, chat history, usage balances, and optional rewarded ads. It does not show demo conversations or simulate successful model output.
+TRAVIS AI, powered by Ashlock AI, is a multi-domain digital and software technology assistant with advanced technology workflows, account sign-in, Chat and Engineer modes, STEP/CAD requests, image generation, GitHub code context, chat history, usage balances, and optional rewarded ads. Chat is the default; Engineer sends a server-validated mode so the backend can apply its dedicated inference settings. It does not show demo conversations or simulate successful model output.
 
 The app display name is **TRAVIS AI**. Android and iOS builds generate a matching launcher icon: a cyan hexagon with a dark `T`, matching the in-app brand mark.
 
