@@ -3,6 +3,14 @@ import 'package:firebase_core/firebase_core.dart';
 
 class AppConfig {
   static const apiBaseUrl = String.fromEnvironment('TRAVIS_API_BASE_URL');
+  static const storeProductId = String.fromEnvironment(
+    'TRAVIS_PRO_PRODUCT_ID',
+    defaultValue: 'travis_pro_monthly',
+  );
+  static const androidPackageName = String.fromEnvironment(
+    'ANDROID_PACKAGE_NAME',
+    defaultValue: 'com.ashlock.travis_ai',
+  );
   static const firebaseApiKey = String.fromEnvironment('FIREBASE_API_KEY');
   static const firebaseAppId = String.fromEnvironment('FIREBASE_APP_ID');
   static const firebaseMessagingSenderId =

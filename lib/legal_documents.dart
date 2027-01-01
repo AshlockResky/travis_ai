@@ -1,7 +1,7 @@
 const termsOfService = '''
 TRAVIS AI TERMS OF SERVICE
-Version 2026-12-v1
-Effective December 29, 2026
+Version 2027-01-v2
+Effective January 1, 2027
 
 1. Service and operator
 TRAVIS AI is a product powered by Ashlock AI. The service operator is Samuel Sunday. Questions about these Terms can be sent to reskyashlock@gmail.com.
@@ -19,7 +19,7 @@ You keep ownership of content you submit, subject to rights needed to operate th
 Sharing chats for future model improvement is optional, separate from accepting these Terms, and off by default. This MVP records an adult user's choice but does not currently run a training pipeline. Chats from users under 18 are not eligible for model training. You can withdraw an adult opt-in in Privacy Settings. No chat should be treated as eligible unless an active, recorded opt-in exists.
 
 6. Free features, ads, and availability
-Free usage limits and rewarded-ad credits may change with notice. Watching an ad is optional. Credits are granted only after the ad provider verifies a completed reward. Pro subscriptions can be managed in the billing portal; account deletion cancels a stored subscription. We may suspend access for abuse or security reasons and may change or discontinue features.
+Free usage limits and rewarded-ad credits may change with notice. Watching an ad is optional. Credits are granted only after the ad provider verifies a completed reward. Manage or cancel a subscription in its store (Google Play or Apple App Store) or, for web subscriptions, in the Stripe billing portal. Account deletion does not cancel a store subscription. We may suspend access for abuse or security reasons and may change or discontinue features.
 
 7. Third-party services
 Some features depend on external providers described in the Privacy Policy. Their services may have separate terms, availability, and processing practices.
@@ -33,20 +33,20 @@ We may update these Terms when the service changes. Material updates require ren
 
 const privacyPolicy = '''
 TRAVIS AI PRIVACY POLICY
-Version 2026-12-v1
-Effective December 29, 2026
+Version 2027-01-v2
+Effective January 1, 2027
 
 1. Who operates TRAVIS AI
 TRAVIS AI is powered by Ashlock AI and operated by Samuel Sunday. Privacy and data requests: reskyashlock@gmail.com.
 
 2. Information processed
-We process your sign-in email and account identifier; date of birth and, for an under-18 account, a parent/guardian email and confirmation record; optional profile name, gender, and preferred form of address; messages, replies, usage/credit counts, and chat history; and technical request information needed to keep the service secure. If you connect GitHub and select a repository, relevant small code excerpts are sent with your request. Do not submit secrets or information you are not allowed to share.
+We process your sign-in email and account identifier; date of birth and, for an under-18 account, a parent/guardian email and confirmation record; optional profile name, gender, and preferred form of address; messages, replies, usage/credit counts, and chat history; subscription product, provider, hashed purchase identifier, and expiry time; and technical request information needed to keep the service secure. If you connect GitHub and select a repository, relevant small code excerpts are sent with your request. Do not submit secrets or information you are not allowed to share.
 
 3. How information is used
-We use information to sign you in, provide chat/CAD/image requests, save history, apply free and ad-earned credits, support optional integrations, prevent abuse, answer support requests, and honor legal choices. Optional web search sends a query to the search sources shown below. Payments are handled by Stripe; TRAVIS stores billing identifiers and plan state, not full card details.
+We use information to sign you in, provide chat/CAD/image requests, save history, apply free and ad-earned credits, support optional integrations, prevent abuse, answer support requests, verify subscriptions, and honor legal choices. Optional web search sends a query to the search sources shown below. Google Play and Apple process native mobile subscriptions; Stripe processes web subscriptions. TRAVIS stores purchase identifiers only as hashes and stores billing state, not full card details or raw store purchase tokens.
 
 4. Providers and disclosures
-Depending on the feature you use, information is processed by Firebase/Google for authentication; Railway for API hosting and PostgreSQL storage; Modal for AI inference; GitHub for the user-authorized read-only repository connection; Stripe for subscription checkout; Google AdMob for rewarded ads and reward verification; DuckDuckGo for instant-answer searches; Wikipedia for article summaries; arXiv for paper abstracts; and Hacker News for technology headlines. Providers receive only information needed for their feature. Provider locations and retention may differ from yours. Do not connect a repository unless you are comfortable sending selected code excerpts for AI processing.
+Depending on the feature you use, information is processed by Firebase/Google for authentication; Railway for API hosting and PostgreSQL storage; Modal for AI inference; GitHub for the user-authorized read-only repository connection; Google Play Billing on Android and the Apple App Store on iOS for native subscriptions; Stripe for web subscription checkout; Google AdMob for rewarded ads and reward verification; DuckDuckGo for instant-answer searches; Wikipedia for article summaries; arXiv for paper abstracts; and Hacker News for technology headlines. Providers receive only information needed for their feature. Provider locations and retention may differ from yours. Do not connect a repository unless you are comfortable sending selected code excerpts for AI processing.
 
 5. Model improvement choice
 The optional model-improvement choice is off by default and separate from Terms acceptance. This MVP records the choice but has no active training pipeline; no conversations are currently sent to a training dataset. If a training feature is introduced, we will update this notice and obtain a fresh, explicit choice before using eligible chats. Under-18 users' chats are not eligible.

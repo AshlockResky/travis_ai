@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'app_config.dart';
 import 'legal_documents.dart';
 import 'services/rewarded_ads.dart';
+import 'services/store_billing.dart';
 import 'services/travis_api.dart';
 
 const _background = Color(0xFF0B0F19);
@@ -858,6 +859,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   final _scroll = ScrollController();
   final _rewardedAds = RewardedAds();
   late final TravisApi _api = TravisApi(widget.user);
+  late final StoreBillingService _storeBilling = StoreBillingService(
+    api: _api,
+    onMessage: _showMessage,
+    onEntitlementChanged: _loadUsage,
+  );
   final List<TravisMessage> _messages = [];
   List<Map<String, dynamic>> _sessions = [];
   Map<String, dynamic>? _usage;
@@ -871,10 +877,40 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   bool _waitingForReward = false;
   bool _webSearchEnabled = false;
 
+  bool get _nativeStoreBilling =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  String get _subscriptionButtonLabel {
+    if (!_nativeStoreBilling) return 'Upgrade plan';
+    final store = defaultTargetPlatform == TargetPlatform.android
+        ? 'Google Play'
+        : 'App Store';
+    final price = _storeBilling.price;
+    return 'Subscribe with $store${price == null ? '' : ' • $price'}';
+  }
+
+  String get _manageSubscriptionLabel {
+    final provider = _usage?['billing_provider'] as String?;
+    if (provider == 'stripe') return 'Manage web subscription';
+    if (provider == 'google_play') return 'Manage in Google Play';
+    if (provider == 'app_store') return 'Manage in App Store';
+    return kIsWeb
+        ? 'Manage subscription'
+        : 'Manage in ${defaultTargetPlatform == TargetPlatform.android ? 'Google Play' : 'App Store'}';
+  }
+
+  Future<void> _initializeStoreBilling() async {
+    await _storeBilling.initialize();
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (_nativeStoreBilling) unawaited(_initializeStoreBilling());
     _loadUsage();
     _loadSessions();
     _loadGithubStatus();
@@ -884,9 +920,14 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   void dispose() {
     _input.dispose();
     _scroll.dispose();
-    _api.close();
+    unawaited(_disposeBilling());
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  Future<void> _disposeBilling() async {
+    await _storeBilling.dispose();
+    _api.close();
   }
 
   @override
@@ -1045,7 +1086,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             : (_usage?['bonus_images'] as num?)?.toInt() ?? 0;
         if (credits > previousCredits) {
           _showMessage(kind == 'chat'
-              ? '5 chat credits added.'
+              ? '4 chat credits added.'
               : '1 image credit added.');
           return;
         }
@@ -1069,6 +1110,45 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       }
     } catch (error) {
       _showMessage(error.toString());
+    }
+  }
+
+  Future<void> _startSubscriptionPurchase() async {
+    if (_nativeStoreBilling) {
+      await _storeBilling.purchase();
+    } else if (kIsWeb) {
+      await _openBilling(portal: false);
+    } else {
+      _showMessage('Subscriptions are available in the Android, iOS, and web apps.');
+    }
+  }
+
+  Future<void> _restoreStorePurchases() async {
+    if (_nativeStoreBilling) {
+      await _storeBilling.restorePurchases();
+    }
+  }
+
+  Future<void> _manageSubscription() async {
+    final provider = _usage?['billing_provider'] as String?;
+    if (provider == 'stripe' || (provider == null && kIsWeb)) {
+      await _openBilling(portal: true);
+      return;
+    }
+    final store = provider ??
+        (defaultTargetPlatform == TargetPlatform.android
+            ? 'google_play'
+            : 'app_store');
+    final url = store == 'google_play'
+        ? 'https://play.google.com/store/account/subscriptions'
+            '?sku=${Uri.encodeQueryComponent(AppConfig.storeProductId)}'
+            '&package=${Uri.encodeQueryComponent(AppConfig.androidPackageName)}'
+        : 'https://apps.apple.com/account/subscriptions';
+    if (!await launchUrl(
+      Uri.parse(url),
+      mode: LaunchMode.externalApplication,
+    )) {
+      _showMessage('Could not open subscription settings in the app store.');
     }
   }
 
@@ -1287,7 +1367,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.play_circle_outline),
-                label: const Text('+5 chats'),
+                label: const Text('+4 chats'),
               ),
             IconButton(
               tooltip: 'Refresh usage',
@@ -1609,7 +1689,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   icon: const Icon(Icons.play_circle_outline, size: 18),
                   label: Text(_mode == AssistantMode.image
                       ? 'Watch an ad for 1 image'
-                      : 'Watch an ad for 5 chats'),
+                      : 'Watch an ad for 4 chats'),
                 ),
               ),
             Row(
@@ -1793,19 +1873,28 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                 FilledButton.icon(
                   onPressed: () {
                     Navigator.pop(context);
-                    _openBilling(portal: false);
+                    _startSubscriptionPurchase();
                   },
                   icon: const Icon(Icons.workspace_premium_outlined),
-                  label: const Text('Upgrade plan'),
+                  label: Text(_subscriptionButtonLabel),
                 ),
               if (isPro)
                 OutlinedButton.icon(
                   onPressed: () {
                     Navigator.pop(context);
-                    _openBilling(portal: true);
+                    _manageSubscription();
                   },
                   icon: const Icon(Icons.manage_accounts_outlined),
-                  label: const Text('Manage subscription'),
+                  label: Text(_manageSubscriptionLabel),
+                ),
+              if (_nativeStoreBilling)
+                TextButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    _restoreStorePurchases();
+                  },
+                  icon: const Icon(Icons.restore),
+                  label: const Text('Restore store purchases'),
                 ),
               TextButton(
                 onPressed: () {
@@ -1815,10 +1904,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                 child: const Text('Sign out'),
               ),
               TextButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  _confirmDeleteAccount();
-                },
+                onPressed: () => _confirmDeleteAccount(),
                 style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
                 child: const Text('Delete account and data'),
               ),
@@ -1877,24 +1963,55 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _confirmDeleteAccount() async {
+    final provider = _usage?['billing_provider'];
+    final storeSubscriptionActive = _usage?['plan'] == 'pro' &&
+        (provider == 'google_play' || provider == 'app_store');
+    var acknowledgeStoreBilling = false;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete your account?'),
-        content: const Text(
-          'This permanently deletes your TRAVIS profile, chats, credits, and linked account data. This cannot be undone.',
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Delete your account?'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'This permanently deletes your TRAVIS profile, chats, credits, and linked account data. This cannot be undone.',
+              ),
+              if (storeSubscriptionActive) ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Deleting your TRAVIS account does not cancel or refund a store subscription. Check or cancel it in store settings.',
+                  style: TextStyle(color: Colors.orangeAccent),
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: acknowledgeStoreBilling,
+                  onChanged: (value) => setDialogState(
+                    () => acknowledgeStoreBilling = value ?? false,
+                  ),
+                  title: const Text(
+                    'I understand my store subscription is separate',
+                  ),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: storeSubscriptionActive && !acknowledgeStoreBilling
+                  ? null
+                  : () => Navigator.pop(context, true),
+              style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
+              child: const Text('Delete account'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: FilledButton.styleFrom(backgroundColor: Colors.redAccent),
-            child: const Text('Delete account'),
-          ),
-        ],
       ),
     );
     if (confirmed != true) return;

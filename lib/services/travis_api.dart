@@ -114,6 +114,31 @@ class TravisApi {
   Future<Map<String, dynamic>> billingPortal() =>
       _request('POST', '/billing/portal', body: const {});
 
+  Future<Map<String, dynamic>> verifyStorePurchase({
+    required String provider,
+    required String productId,
+    String? verificationData,
+    String? transactionId,
+  }) =>
+      _request('POST', '/billing/store/verify', body: {
+        'provider': provider,
+        'product_id': productId,
+        if (verificationData != null) 'verification_data': verificationData,
+        if (transactionId != null) 'transaction_id': transactionId,
+      });
+
+  Future<String> getStoreAccountBinding(String provider) async {
+    final response = await _request(
+      'GET',
+      '/billing/store/account-binding?provider=${Uri.encodeQueryComponent(provider)}',
+    );
+    final binding = response['account_binding'];
+    if (binding is! String || binding.isEmpty) {
+      throw const TravisApiException('Could not create a store account binding.');
+    }
+    return binding;
+  }
+
   Future<Map<String, dynamic>> _request(
     String method,
     String path, {

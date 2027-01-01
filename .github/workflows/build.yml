@@ -24,7 +24,7 @@ jobs:
 
       - name: Generate Android and iOS scaffolding
         run: |
-          flutter create --org com.travisai --project-name travis_ai --platforms=android,ios .
+          flutter create --org com.ashlock --project-name travis_ai --platforms=android,ios .
           git restore lib pubspec.yaml test
 
       - name: Set Android app name and AdMob app ID
@@ -116,7 +116,7 @@ jobs:
 
       - name: Generate iOS scaffolding
         run: |
-          flutter create --org com.travisai --project-name travis_ai --platforms=ios .
+          flutter create --org com.ashlock --project-name travis_ai --platforms=ios .
           git restore lib pubspec.yaml test
 
       - name: Set iOS app name and AdMob app ID
