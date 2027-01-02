@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' show MediaType;
 
 import '../app_config.dart';
 
@@ -20,6 +21,8 @@ class TravisApi {
 
   final User user;
   final http.Client _client;
+
+  static const String _authScheme = 'Bearer ';
 
   Future<Map<String, dynamic>> getUsage() => _request('GET', '/usage');
 
@@ -141,26 +144,131 @@ class TravisApi {
     return binding;
   }
 
-  Future<Map<String, dynamic>> _request(
-    String method,
-    String path, {
-    Map<String, dynamic>? body,
+  Future<Map<String, dynamic>> uploadFile({
+    required String filename,
+    required List<int> bytes,
+    required String mime,
   }) async {
+    final token = await _token();
+    final request = http.MultipartRequest('POST', _uri('/files'))
+      ..headers['Authorization'] = _authScheme + token
+      ..files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          bytes,
+          filename: filename,
+          contentType: _mediaType(mime),
+        ),
+      );
+    final response = await http.Response.fromStream(await _client.send(request));
+    return _decode(response);
+  }
+
+  Future<List<Map<String, dynamic>>> listFiles() async {
+    final response = await _request('GET', '/files');
+    final items = response['items'];
+    if (items is List) {
+      return items.whereType<Map<String, dynamic>>().toList();
+    }
+    return const [];
+  }
+
+  Future<List<int>> downloadFile(String fileId) => _bytes('/files/$fileId');
+
+  Future<List<int>> downloadFilesZip({List<String> ids = const []}) {
+    final query = ids.isEmpty
+        ? ''
+        : '?${ids.map((id) => 'ids=${Uri.encodeQueryComponent(id)}').join('&')}';
+    return _bytes('/files/zip$query');
+  }
+
+  Future<Map<String, dynamic>> deleteFile(String fileId) =>
+      _request('DELETE', '/files/$fileId');
+
+  Future<String> _token() async {
+    final token = await user.getIdToken();
+    if (token == null || token.isEmpty) {
+      throw const TravisApiException(
+        'Your sign-in expired. Please sign in again.',
+      );
+    }
+    return token;
+  }
+
+  Uri _uri(String path) {
     if (AppConfig.apiBaseUrl.isEmpty) {
       throw const TravisApiException(
         'The TRAVIS API URL is not configured for this build.',
       );
     }
-    final token = await user.getIdToken();
-    if (token == null || token.isEmpty) {
-      throw const TravisApiException('Your sign-in expired. Please sign in again.');
-    }
     final base = AppConfig.apiBaseUrl.endsWith('/')
         ? AppConfig.apiBaseUrl.substring(0, AppConfig.apiBaseUrl.length - 1)
         : AppConfig.apiBaseUrl;
-    final uri = Uri.parse('$base$path');
+    return Uri.parse('$base$path');
+  }
+
+  MediaType? _mediaType(String mime) {
+    try {
+      return MediaType.parse(mime);
+    } on Object {
+      return null;
+    }
+  }
+
+  Map<String, dynamic> _decode(http.Response response) {
+    final decoded = response.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final detail = decoded['detail'];
+      throw TravisApiException(
+        detail is String
+            ? detail
+            : 'TRAVIS request failed (${response.statusCode}).',
+      );
+    }
+    return decoded;
+  }
+
+  Future<List<int>> _bytes(String path) async {
+    final token = await _token();
+    late http.Response response;
+    try {
+      response = await _client.get(
+        _uri(path),
+        headers: {'Authorization': _authScheme + token, 'Accept': '*/*'},
+      );
+    } on http.ClientException {
+      throw const TravisApiException(
+        'Could not reach TRAVIS. Check your connection and try again.',
+      );
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw TravisApiException(_errorDetail(response));
+    }
+    return response.bodyBytes;
+  }
+
+  String _errorDetail(http.Response response) {
+    try {
+      final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+      final detail = decoded['detail'];
+      if (detail is String) return detail;
+    } on Object {
+      // Non-JSON error body: fall back to the generic message below.
+    }
+    return 'TRAVIS request failed (${response.statusCode}).';
+  }
+
+  Future<Map<String, dynamic>> _request(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
+    final token = await _token();
+    final uri = _uri(path);
     final headers = {
-      'Authorization': 'Bearer $token',
+      'Authorization': _authScheme + token,
       'Accept': 'application/json',
       if (body != null) 'Content-Type': 'application/json',
     };
@@ -188,16 +296,7 @@ class TravisApi {
         'Could not reach TRAVIS. Check your connection and try again.',
       );
     }
-    final decoded = response.body.isEmpty
-        ? <String, dynamic>{}
-        : jsonDecode(response.body) as Map<String, dynamic>;
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      final detail = decoded['detail'];
-      throw TravisApiException(
-        detail is String ? detail : 'TRAVIS request failed (${response.statusCode}).',
-      );
-    }
-    return decoded;
+    return _decode(response);
   }
 
   void close() => _client.close();
