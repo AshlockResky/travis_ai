@@ -163,11 +163,42 @@ def _write_launcher_icons() -> None:
 
 
 def configure_android() -> None:
+    gradle_path = Path("android/app/build.gradle")
+    if not gradle_path.exists():
+        gradle_path = Path("android/app/build.gradle.kts")
+    if gradle_path.exists():
+        gradle = gradle_path.read_text()
+        gradle = re.sub(
+            r"(minSdk(?:Version)?\s*=?\s*)(?:flutter\.minSdkVersion|\d+)",
+            r"\g<1>23",
+            gradle,
+        )
+        gradle = re.sub(
+            r"(compileSdk(?:Version)?\s*=?\s*)(?:flutter\.compileSdkVersion|\d+)",
+            r"\g<1>34",
+            gradle,
+        )
+        gradle_path.write_text(gradle)
+
     manifest_path = Path("android/app/src/main/AndroidManifest.xml")
     if not manifest_path.exists():
         return
     tree = ET.parse(manifest_path)
     root = tree.getroot()
+    for permission in (
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+    ):
+        if not any(
+            node.get(f"{{{ANDROID_NS}}}name") == permission
+            for node in root.findall("uses-permission")
+        ):
+            node = ET.Element("uses-permission")
+            node.set(f"{{{ANDROID_NS}}}name", permission)
+            root.insert(0, node)
     application = root.find("application")
     if application is None:
         raise SystemExit("AndroidManifest.xml has no application element.")
@@ -221,6 +252,18 @@ def configure_ios() -> None:
     with plist_path.open("rb") as file:
         plist = plistlib.load(file)
     plist["CFBundleDisplayName"] = "TRAVIS AI"
+    usage_descriptions = {
+        "NSMicrophoneUsageDescription":
+            "TRAVIS uses the microphone so you can dictate messages.",
+        "NSSpeechRecognitionUsageDescription":
+            "TRAVIS converts your speech to text for voice messages.",
+        "NSPhotoLibraryUsageDescription":
+            "TRAVIS needs photo access so you can attach images and videos.",
+        "NSCameraUsageDescription":
+            "TRAVIS needs the camera so you can capture photos and videos to attach.",
+    }
+    for key, description in usage_descriptions.items():
+        plist.setdefault(key, description)
     app_id = os.getenv("ADMOB_IOS_APP_ID", "").strip()
     if app_id:
         plist["GADApplicationIdentifier"] = app_id
