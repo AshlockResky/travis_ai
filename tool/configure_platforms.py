@@ -4,6 +4,7 @@ import os
 import plistlib
 import re
 import struct
+import zlib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
