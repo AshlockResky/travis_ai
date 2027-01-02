@@ -2,7 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 class AppConfig {
-  static const apiBaseUrl = String.fromEnvironment('TRAVIS_API_BASE_URL');
+  static const apiBaseUrl = String.fromEnvironment(
+    'TRAVIS_API_BASE_URL',
+    defaultValue: 'https://travis-ai-backend.onrender.com',
+  );
   static const storeProductId = String.fromEnvironment(
     'TRAVIS_PRO_PRODUCT_ID',
     defaultValue: 'travis_pro_monthly',
