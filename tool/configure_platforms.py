@@ -4,7 +4,6 @@ import os
 import plistlib
 import re
 import struct
-import zlib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -179,6 +178,28 @@ def configure_android() -> None:
             gradle,
         )
         gradle_path.write_text(gradle)
+
+    # Plugin packages such as webview_flutter_android ship Kotlin 1.9 metadata,
+    # which the Flutter template's Kotlin 1.7 Gradle plugin cannot compile.
+    for settings_name in ("android/settings.gradle", "android/settings.gradle.kts"):
+        settings_path = Path(settings_name)
+        if settings_path.exists():
+            settings = settings_path.read_text()
+            settings = re.sub(
+                r'(org\.jetbrains\.kotlin\.android"\s+version\s+")([^"]+)(")',
+                r"\g<1>1.9.24\g<3>",
+                settings,
+            )
+            settings_path.write_text(settings)
+    root_gradle = Path("android/build.gradle")
+    if root_gradle.exists():
+        root = root_gradle.read_text()
+        root = re.sub(
+            r"(ext\.kotlin_version\s*=\s*)['\"][^'\"]+['\"]",
+            r"\g<1>'1.9.24'",
+            root,
+        )
+        root_gradle.write_text(root)
 
     manifest_path = Path("android/app/src/main/AndroidManifest.xml")
     if not manifest_path.exists():
